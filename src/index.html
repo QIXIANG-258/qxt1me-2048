@@ -78,12 +78,19 @@
         <div class="scores">
           <div class="score-box">
             <span class="score-label" data-zh="分数" data-en="Score">分数</span>
-            <strong class="score-value" id="score">0</strong>
+            <!-- aria-live：分数是游戏里最重要的反馈，但每合并一次都变一次。
+                 用 polite 而不是 assertive —— 连消时 assertive 会排队把每一步
+                 都念一遍、把读屏用户钉在原地，polite 会合并成最新值朗读。
+                 aria-atomic="true" 保证念完整的「1234」而不是只念变化的那几位。 -->
+            <strong class="score-value" id="score" role="status" aria-live="polite" aria-atomic="true">0</strong>
             <span class="score-float" id="scoreFloat" aria-hidden="true"></span>
           </div>
           <div class="score-box score-box-alt">
             <span class="score-label" data-zh="最高" data-en="Best">最高</span>
-            <strong class="score-value" id="best">0</strong>
+            <!-- 最高分只在**破纪录那一刻**变，不需要 live region 反复播报；
+                 但它与分数并排，读屏用户扫到这一行时应该有语义标签。
+                 用 aria-label 而不是 live region，避免两处同时播报打架。 -->
+            <strong class="score-value" id="best" aria-label="最高分">0</strong>
           </div>
         </div>
 

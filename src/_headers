@@ -12,6 +12,15 @@
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   X-Frame-Options: SAMEORIGIN
+  # 2026-11-22 补：外部检测报告点名的四项里，只有这两个是零风险的。
+  # COOP 防「被同名标签页反向劫持 window.opener」——本站没有任何
+  #   window.open / postMessage，开 same-origin 不会影响任何功能。
+  # CORP 防别的站点用 <script>/<img> 把我们的资源当子资源加载后读取侧信道。
+  # 另外两项**故意不加**，理由写在 build/make_site.py 的 write_pages_headers：
+  #   COEP require-corp 会让 R2 上的照片全被拒（R2 不发 CORP）；
+  #   Trusted-Types 要求把全站 innerHTML 改成 TrustedHTML，等于重写渲染层。
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Resource-Policy: same-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=()
   Strict-Transport-Security: max-age=31536000; includeSubDomains
   Content-Security-Policy: default-src 'self'; script-src 'self' https://static.cloudflareinsights.com 'sha256-0Myus/HKVsFlBDBA132uFQk1/JrEE3cN66cR4OW6ZG0=' 'sha256-2u9Q9r3Nokz+7U2bEWVQcgT6cgcWJKRvL+hSXuuv7zs='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://cloudflareinsights.com; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'
