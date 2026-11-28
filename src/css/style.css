@@ -191,6 +191,7 @@ a { color: inherit; text-decoration: none; }
 }
 
 .back {
+  position: relative;            /* 同上：撑热区用 */
   justify-self: start;
   display: inline-flex;
   align-items: center;
@@ -226,6 +227,7 @@ a { color: inherit; text-decoration: none; }
 .tools { justify-self: end; display: flex; gap: 8px; }
 
 .tool-btn {
+  position: relative;            /* 伪元素热区要锚在按钮上，见文件末 pointer:coarse 段 */
   min-width: 34px;
   height: 34px;
   padding: 0 9px;
@@ -326,6 +328,7 @@ a { color: inherit; text-decoration: none; }
 .actions { display: flex; gap: 8px; }
 
 .btn {
+  position: relative;            /* 同上：撑热区用 */
   height: 36px;
   padding: 0 15px;
   background: rgba(var(--line-rgb), .04);
@@ -736,4 +739,22 @@ html[data-theme="light"] .tile[data-v="2048"] .tile-inner {
   .actions { justify-content: space-between; }
   .actions .btn { flex: 1; }
   .sub { letter-spacing: .16em; }
+}
+
+/* ── 触控热区（2026-11-28）────────────────────────────────
+   视觉尺寸不动，用伪元素把点到区撑到 44（与 blog / universe / gear 同一套做法，
+   探针：D:\dsh_blog_proj\_probe_touch_hit.js）。
+   三条实测约束：
+     ① ⚠️ inset 参照的是内边距盒：.tool-btn 有 1px 边框，34 的按钮内边距盒
+        只有 32，写 -5 出来是 42（差 2px），**-6 才是 44**。
+        .tools 的 gap 同时从 8 抬到 10：34 + 10 = 44，两颗粒热区正好相接不重叠。
+        只抬 gap 不动按钮，视觉上只多 4px 总宽，桌面上看不出来。
+     ② .btn 宽 167、.back 宽 64，横向本来就够，只补纵向（inset 的左右写 0）——
+        横向也撑开的话，撤销/新游戏两颗会互抢边缘。
+     ③ 只在 pointer:coarse 生效：鼠标不需要，且伪元素会盖住相邻元素。 */
+@media (pointer: coarse){
+  .tools { gap: 10px; }
+  .tool-btn::after { content: ""; position: absolute; inset: -6px; }
+  .btn::after { content: ""; position: absolute; inset: -5px 0; }
+  .back::after { content: ""; position: absolute; inset: -8px 0; }
 }

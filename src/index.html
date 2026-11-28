@@ -19,15 +19,18 @@
     <meta property="og:title" content="2048 · 憩想" />
     <meta property="og:description" content="2048 — 憩想站群的小游戏：方向键或手指滑动，把相同数字合成 2048。" />
     <meta property="og:url" content="https://2048.qxt1me.dpdns.org/" />
-    <!-- 本站没有 1200×630 的横版卡片图，用现成的方形图标（512×512）：
-         方形图必须配 twitter:card=summary，配 summary_large_image 会被平台裁掉两翼。 -->
-    <meta property="og:image" content="https://2048.qxt1me.dpdns.org/icon-512.png" />
+    <!-- 分享图（2026-11-28 换）：原来是 512×512 方形图标，配 twitter:card=summary
+         只能出缩略小图。现在是专做的 1200×630 横版卡（深底 + 金色 2048 + 数值色阶
+         棋盘），配 summary_large_image 才是大图卡片。
+         图源：src/og-1200x630.png（由 _og_card_2048.html 在 1200×630 视口截屏产出）。
+         方形 icon-512.png 仍留给 manifest / PWA，两者不要混用。 -->
+    <meta property="og:image" content="https://2048.qxt1me.dpdns.org/og-1200x630.png" />
     <meta property="og:image:type" content="image/png" />
-    <meta property="og:image:width" content="512" />
-    <meta property="og:image:height" content="512" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="2048 · 憩想" />
-    <meta name="twitter:card" content="summary" />
-    <meta name="twitter:image" content="https://2048.qxt1me.dpdns.org/icon-512.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="https://2048.qxt1me.dpdns.org/og-1200x630.png" />
 
     <!-- 站点图标（2026-10-08）：
          favicon.ico 多分辨率（16/32/48）；iOS / 安卓「添加到主屏幕」走 apple-touch。

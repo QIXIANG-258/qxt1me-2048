@@ -465,27 +465,29 @@ async function main() {
     ok(!!m.title && !!m.desc, "og:title / og:description 都不为空",
        JSON.stringify({ t: m.title, d: m.desc }));
     ok(m.locale === 'zh_CN', "og:locale = zh_CN", JSON.stringify(m.locale));
-    ok(/^https:\/\/2048\.qxt1me\.dpdns\.org\/icon-512\.png$/.test(m.image || ''),
-       "og:image 是绝对 https 地址、指向本站方形图标", JSON.stringify(m.image));
-    // ⚠️ 配对判据：方形图（1:1）必须配 summary。配 summary_large_image 会被
-    //    平台按 1.91:1 横向裁切 —— 图还在，但上下被切掉一半，属于"能跑但难看"。
-    ok(m.iw === m.ih && m.tw === 'summary',
-       "方形分享图配 twitter:card=summary（横版图才配 summary_large_image）",
+    ok(/^https:\/\/2048\.qxt1me\.dpdns\.org\/og-1200x630\.png$/.test(m.image || ''),
+       "og:image 是绝对 https 地址、指向 1200×630 横版分享图", JSON.stringify(m.image));
+    // ⚠️ 配对判据是「图的长宽比 ⇔ twitter:card 取值」，两边必须成对：
+    //    1.91:1 横版图配 summary_large_image 才是大图卡片；方形图配它会被平台
+    //    按 1.91:1 裁掉上下，方形图配 summary 又只能出缩略小图。
+    //    2026-11-28 分享图由方形 icon-512 换成 1200×630 横版卡，断言同步翻过来。
+    ok(m.iw === '1200' && m.ih === '630' && m.tw === 'summary_large_image',
+       "横版分享图（1200×630）配 twitter:card=summary_large_image",
        JSON.stringify({ w: m.iw, h: m.ih, tw: m.tw }));
     ok(m.twImg === m.image, "twitter:image 与 og:image 一致", JSON.stringify(m.twImg));
     ok(m.weird.length === 0, "meta 属性未被裸引号截断", JSON.stringify(m.weird.slice(0, 3)));
     // 图必须真的能取到（指向一个 404 的图，元信息看着完全正常）
     const ogPng = await ev(`(async function(){
       try {
-        var r = await fetch('/icon-512.png');
+        var r = await fetch('/og-1200x630.png');
         var b = new Uint8Array(await r.arrayBuffer());
         var dv = new DataView(b.buffer);
         return { status: r.status, ct: r.headers.get('content-type'),
                  png: b[0]===0x89 && b[1]===0x50, w: dv.getUint32(16), h: dv.getUint32(20) };
       } catch (e) { return { error: String(e) }; }
     })()`);
-    ok(ogPng.status === 200 && ogPng.png === true && ogPng.w === 512 && ogPng.h === 512,
-       "og:image 指向的 PNG 真实存在且是 512×512", JSON.stringify(ogPng));
+    ok(ogPng.status === 200 && ogPng.png === true && ogPng.w === 1200 && ogPng.h === 630,
+       "og:image 指向的 PNG 真实存在且是 1200×630", JSON.stringify(ogPng));
   }
 
   // ── ②b 配色可辨性（2026-10-07 加）────────────────
