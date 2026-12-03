@@ -382,8 +382,9 @@ a { color: inherit; text-decoration: none; }
   gap: var(--board-gap);
 }
 .cell {
-  background: rgba(var(--line-rgb), .035);
+  background: rgba(var(--line-rgb), .032);
   border-radius: var(--r-sm);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, .24);
 }
 
 /* 方块层：绝对定位容器 —— .tile 的大小由 JS 在 boot 时根据棋盘内框算好
@@ -479,12 +480,41 @@ a { color: inherit; text-decoration: none; }
     inset 0 1px 0 rgba(255, 255, 255, .06),
     0 2px 6px -2px rgba(0, 0, 0, .55);
 }
-/* 越大的方块越"发光"：128 起步，到 2048 最亮 */
-.tile[data-v="128"] .tile-inner  { box-shadow: inset 0 0 0 1px var(--tile-edge), inset 0 1px 0 rgba(255,255,255,.08), 0 2px 6px -2px rgba(0,0,0,.55), 0 0 14px -6px rgba(var(--t128-rgb), .55); }
-.tile[data-v="256"] .tile-inner  { box-shadow: inset 0 0 0 1px var(--tile-edge), inset 0 1px 0 rgba(255,255,255,.08), 0 2px 6px -2px rgba(0,0,0,.55), 0 0 16px -6px rgba(var(--t256-rgb), .6); }
-.tile[data-v="512"] .tile-inner  { box-shadow: inset 0 0 0 1px var(--tile-edge), inset 0 1px 0 rgba(255,255,255,.08), 0 2px 6px -2px rgba(0,0,0,.55), 0 0 20px -6px rgba(var(--t512-rgb), .65); }
-.tile[data-v="1024"] .tile-inner { box-shadow: inset 0 0 0 1px var(--tile-edge), inset 0 1px 0 rgba(255,255,255,.08), 0 2px 6px -2px rgba(0,0,0,.55), 0 0 24px -4px rgba(var(--t1024-rgb), .75); }
-.tile[data-v="2048"] .tile-inner { box-shadow: inset 0 0 0 1px rgba(255,255,255,.32), inset 0 1px 0 rgba(255,255,255,.12), 0 2px 8px -2px rgba(0,0,0,.5), 0 0 30px -2px rgba(var(--t2048-rgb), .85); }
+/* 印刷层级边框（替代外发光）：保持零彩度，用内框线与双线藏书票框拉开 32→2048 辨识度 */
+.tile[data-v="32"] .tile-inner,
+.tile[data-v="64"] .tile-inner {
+  box-shadow:
+    inset 0 0 0 1px var(--tile-edge),
+    inset 0 0 0 3px rgba(0, 0, 0, .06),
+    0 2px 6px -2px rgba(0, 0, 0, .55);
+}
+.tile[data-v="128"] .tile-inner,
+.tile[data-v="256"] .tile-inner {
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 0, 0, .24),
+    inset 0 0 0 3px rgba(255, 255, 255, .14),
+    0 2px 6px -2px rgba(0, 0, 0, .55);
+}
+.tile[data-v="512"] .tile-inner {
+  box-shadow:
+    inset 0 0 0 1.5px rgba(0, 0, 0, .32),
+    inset 0 0 0 4px rgba(255, 255, 255, .20),
+    0 2px 8px -2px rgba(0, 0, 0, .58);
+}
+.tile[data-v="1024"] .tile-inner {
+  box-shadow:
+    inset 0 0 0 1.5px rgba(0, 0, 0, .42),
+    inset 0 0 0 4px rgba(255, 255, 255, .30),
+    inset 0 0 0 5px rgba(0, 0, 0, .22),
+    0 3px 10px -2px rgba(0, 0, 0, .62);
+}
+.tile[data-v="2048"] .tile-inner {
+  box-shadow:
+    inset 0 0 0 2px rgba(0, 0, 0, .55),
+    inset 0 0 0 4.5px rgba(255, 255, 255, .52),
+    inset 0 0 0 5.5px rgba(0, 0, 0, .35),
+    0 4px 12px -2px rgba(0, 0, 0, .65);
+}
 
 /* 字多就缩小，别撑破格子 */
 .tile[data-len="3"] .tile-face { --fs: clamp(22px, 6vw, 34px); }
@@ -522,7 +552,9 @@ html[data-theme="light"] .tile .tile-inner {
 html[data-theme="light"] .tile[data-v="1024"] .tile-inner,
 html[data-theme="light"] .tile[data-v="2048"] .tile-inner {
   box-shadow:
-    inset 0 0 0 1px rgba(255, 255, 255, .28),
+    inset 0 0 0 1.5px rgba(255, 255, 255, .36),
+    inset 0 0 0 4.5px rgba(0, 0, 0, .28),
+    inset 0 0 0 5.5px rgba(255, 255, 255, .24),
     0 3px 8px -2px rgba(60, 48, 32, .4);
 }
 
