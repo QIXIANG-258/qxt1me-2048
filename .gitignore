@@ -22,3 +22,5 @@ _commit_msg.txt
 Thumbs.db
 desktop.ini
 .DS_Store
+
+_refs/

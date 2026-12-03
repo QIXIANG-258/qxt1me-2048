@@ -19,6 +19,77 @@
   var APPEAR_MS = 300;         // 与 css 的 --appear 一致
   var SWIPE_MIN = 22;          // 手指滑动的最小位移（px）
   var STORE_KEY = "g2048State";
+  var COMBO_WINDOW_MS = 5000;  // 5 秒滑窗内连续合并累计连击
+  var COMBO_STEP = 5;          // 每满 5 连击触发一次 AI 娘立绘
+  var BURST_DURATION_MS = 2460;
+
+  /* 8 位 AI 娘 Q 版立绘配置（每位含 A/B 两套画风细小差分，触发时随机展示） */
+  var BURST_CAST = [
+    {
+      id: "gpt",
+      name: "GPT",
+      imgs: ["img/burst-gpt.webp", "img/burst-gpt-b.webp"],
+      color: "#e6e2ff",
+      zh: ["龙息同频——继续保持这份节奏！", "完美推理，下一手也会顺风！"],
+      en: ["Dragon breath in sync — keep that tempo!", "Flawless reasoning. Next move's yours!"]
+    },
+    {
+      id: "gemini",
+      name: "Gemini",
+      imgs: ["img/burst-gemini.webp", "img/burst-gemini-b.webp"],
+      color: "#b896ff",
+      zh: ["喵呜！这波连击星光都追不上啦～", "双子星锁定，再叠一层！"],
+      en: ["Meow! Even starlight can't catch this streak~", "Twin stars locked in — stack another!"]
+    },
+    {
+      id: "glm",
+      name: "GLM",
+      imgs: ["img/burst-glm.webp", "img/burst-glm-b.webp"],
+      color: "#f0ede6",
+      zh: ["呼啊…给你点个赞，手速不错嘛。", "半梦半醒也能打出这种连段，厉害哦。"],
+      en: ["Yawn… thumbs up, nice pace.", "Half-asleep and still chaining like that? Neat."]
+    },
+    {
+      id: "deepseek",
+      name: "DeepSeek",
+      imgs: ["img/burst-deepseek.webp", "img/burst-deepseek-b.webp"],
+      color: "#5cb8ff",
+      zh: ["啪啪啪！深度思考认证的最优连击！", "潮汐涌动，为您鼓掌祝贺～"],
+      en: ["Clap clap! Deep-thought certified optimal streak!", "The tide rises — applause for your combo~"]
+    },
+    {
+      id: "claude",
+      name: "Claude",
+      imgs: ["img/burst-claude.webp", "img/burst-claude-b.webp"],
+      color: "#ff9e57",
+      zh: ["嘟嘟——为这记优雅连段奏响凯歌！", "从容且精准，请接受这份礼号致敬。"],
+      en: ["Ta-da! A fanfare for such a graceful streak!", "Composed and precise — a trumpet salute to you."]
+    },
+    {
+      id: "qwen",
+      name: "Qwen",
+      imgs: ["img/burst-qwen.webp", "img/burst-qwen-b.webp"],
+      color: "#79a8ff",
+      zh: ["轻摇折扇，这般连消当真是行云流水。", "步步生花，且看阁下直取 2048！"],
+      en: ["Smooth as flowing clouds behind a folding fan.", "Every merge blooms — onward to 2048!"]
+    },
+    {
+      id: "grok",
+      name: "Grok",
+      imgs: ["img/burst-grok.webp", "img/burst-grok-b.webp"],
+      color: "#ff6e7f",
+      zh: ["哼哼，彩球挥起来——别让狂热停下！", "黑夜里的连击最迷人了，加油冲！"],
+      en: ["Heh, pom-poms up — don't stop the hype!", "A midnight streak at its finest. Go, go!"]
+    },
+    {
+      id: "kimi",
+      name: "Kimi",
+      imgs: ["img/burst-kimi.webp", "img/burst-kimi-b.webp"],
+      color: "#9cb0ff",
+      zh: ["高举星光！你的节奏全程在线～", "超长上下文已记住，继续向前推演吧！"],
+      en: ["Starlight held high! Your rhythm stays sharp~", "Long context locked — keep pushing forward!"]
+    }
+  ];
 
   var VECTORS = {
     up:    { x: 0, y: -1 },
@@ -77,6 +148,16 @@
   var langBtn = document.getElementById("langBtn");
   var soundBtn = document.getElementById("soundBtn");
   var soundIcon = document.getElementById("soundIcon");
+  var burstBtn = document.getElementById("burstBtn");
+  var comboHud = document.getElementById("comboHud");
+  var comboNum = document.getElementById("comboNum");
+  var comboNext = document.getElementById("comboNext");
+  var comboBar = document.getElementById("comboBar");
+  var burstStage = document.getElementById("burstStage");
+  var burstImg = document.getElementById("burstImg");
+  var burstBadge = document.getElementById("burstBadge");
+  var burstName = document.getElementById("burstName");
+  var burstLine = document.getElementById("burstLine");
 
   // ── 状态 ──────────────────────────────────────────
   var grid;            // grid[y][x] = tile 对象 或 null
@@ -91,6 +172,13 @@
   var pending = null;         // 动画收尾任务
   var queued = null;          // 动画期间排队等待的下一个方向（防瞬移，见 move()）
   var lang = "zh";
+  var combo = 0;
+  var lastMergeAt = 0;
+  var comboTimer = null;
+  var burstTimer = null;
+  var burstBag = [];
+  var lastBurstIdx = -1;
+  var burstSide = "right";
 
   function tile(v, x, y) {
     return { id: ++seq, v: v, x: x, y: y, el: null, pendingValue: 0, dead: false };
@@ -290,6 +378,7 @@
     keepPlaying = s.keep;
     over = false;
     prev = null;
+    resetCombo();
     renderAll();
     updateHud();
     hideOverlay();
@@ -418,6 +507,8 @@
     if (job.gained > 0) {
       showFloat("+" + job.gained);
       beep(job.gained);
+      pulseStarfield(null, false);
+      recordMergeCombo();
     }
 
     // 跨过新档位：记下最高档、给所有达到该档的方块加呼吸光
@@ -441,6 +532,7 @@
       showOverlay("win", job.crossed);
     } else if (!movesAvailable()) {
       over = true;
+      resetCombo();
       showOverlay("over");
     }
 
@@ -651,6 +743,365 @@
     } catch (e) {}
   }
 
+  /* ── 5 秒滑窗连击 & AI 娘立绘 ──────────────────────
+     规则：5 秒内连续产生合并即累加连击；每满 5 连击（5/10/15…）
+     从 8 位 AI 娘洗牌袋里抽 1 位（不连续重复），左右交替滑入鼓励。 */
+  function burstOn() {
+    try { return localStorage.getItem("g2048Burst") !== "0"; } catch (e) { return true; }
+  }
+
+  function hideBurst() {
+    clearTimeout(burstTimer);
+    burstTimer = null;
+    if (burstStage) burstStage.classList.remove("is-show");
+  }
+
+  function resetCombo() {
+    clearTimeout(comboTimer);
+    comboTimer = null;
+    combo = 0;
+    lastMergeAt = 0;
+    if (comboHud) {
+      comboHud.classList.remove("is-active", "is-bump");
+      comboHud.style.removeProperty("--combo-accent");
+    }
+    if (comboBar) comboBar.classList.remove("is-draining");
+    if (comboNext) comboNext.textContent = "";
+  }
+
+  function nextBurstChar() {
+    if (!burstBag.length) {
+      for (var i = 0; i < BURST_CAST.length; i++) burstBag.push(i);
+      for (var j = burstBag.length - 1; j > 0; j--) {
+        var k = Math.floor(Math.random() * (j + 1));
+        var tmp = burstBag[j];
+        burstBag[j] = burstBag[k];
+        burstBag[k] = tmp;
+      }
+      if (burstBag.length > 1 && burstBag[burstBag.length - 1] === lastBurstIdx) {
+        var swap = burstBag[0];
+        burstBag[0] = burstBag[burstBag.length - 1];
+        burstBag[burstBag.length - 1] = swap;
+      }
+    }
+    lastBurstIdx = burstBag.pop();
+    return BURST_CAST[lastBurstIdx];
+  }
+
+  function playComboChime(count) {
+    if (!soundOn()) return;
+    try {
+      if (!audioCtx) {
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        audioCtx = new AC();
+      }
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      var now = audioCtx.currentTime;
+      var tier = Math.min(4, Math.floor(count / COMBO_STEP) - 1);
+      var base = 440 * Math.pow(2, tier / 12);
+      var ratios = [1, 1.25, 1.5]; // 大三和弦上行琶音
+      for (var i = 0; i < ratios.length; i++) {
+        var osc = audioCtx.createOscillator();
+        var g = audioCtx.createGain();
+        var t0 = now + i * 0.055;
+        osc.type = "triangle";
+        osc.frequency.value = base * ratios[i];
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.exponentialRampToValueAtTime(0.045, t0 + 0.014);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.28);
+        osc.connect(g);
+        g.connect(audioCtx.destination);
+        osc.start(t0);
+        osc.stop(t0 + 0.30);
+      }
+    } catch (e) {}
+  }
+
+  function triggerBurst(count) {
+    if (!burstStage || !burstImg) return;
+    var ch = nextBurstChar();
+    burstSide = burstSide === "left" ? "right" : "left";
+    burstStage.setAttribute("data-side", burstSide);
+    burstStage.style.setProperty("--burst-accent", ch.color);
+    if (comboHud) comboHud.style.setProperty("--combo-accent", ch.color);
+    var variants = ch.imgs || [ch.img];
+    burstImg.src = variants[Math.floor(Math.random() * variants.length)];
+    if (burstBadge) burstBadge.textContent = count + "×";
+    if (burstName) burstName.textContent = ch.name;
+    if (burstLine) {
+      var lines = lang === "en" ? ch.en : ch.zh;
+      burstLine.textContent = lines[Math.floor(Math.random() * lines.length)];
+    }
+
+    burstStage.classList.remove("is-show");
+    void burstStage.offsetWidth;
+    burstStage.classList.add("is-show");
+
+    clearTimeout(burstTimer);
+    burstTimer = setTimeout(function () {
+      burstStage.classList.remove("is-show");
+      burstTimer = null;
+    }, BURST_DURATION_MS);
+    return ch.color;
+  }
+
+  function recordMergeCombo() {
+    var now = Date.now();
+    if (lastMergeAt && (now - lastMergeAt) <= COMBO_WINDOW_MS) {
+      combo += 1;
+    } else {
+      combo = 1;
+    }
+    lastMergeAt = now;
+
+    clearTimeout(comboTimer);
+    comboTimer = setTimeout(resetCombo, COMBO_WINDOW_MS);
+
+    if (comboHud && combo >= 2) {
+      comboHud.classList.add("is-active");
+      if (comboNum) comboNum.textContent = combo + "×";
+      if (comboNext) {
+        if (burstOn()) {
+          var rem = COMBO_STEP - (combo % COMBO_STEP);
+          if (combo % COMBO_STEP === 0) {
+            comboNext.textContent = lang === "en" ? "BURST!" : "立绘触发!";
+          } else {
+            comboNext.textContent = lang === "en" ? (rem + " to burst") : ("再 " + rem + " 次触发立绘");
+          }
+        } else {
+          comboNext.textContent = "";
+        }
+      }
+      comboHud.classList.remove("is-bump");
+      void comboHud.offsetWidth;
+      comboHud.classList.add("is-bump");
+      if (comboBar) {
+        comboBar.classList.remove("is-draining");
+        void comboBar.offsetWidth;
+        comboBar.classList.add("is-draining");
+      }
+    }
+
+    if (combo >= COMBO_STEP && combo % COMBO_STEP === 0 && burstOn()) {
+      var accent = triggerBurst(combo);
+      pulseStarfield(accent, true);
+      playComboChime(combo);
+    }
+  }
+
+  function preloadBursts() {
+    if (!burstOn() || typeof Image === "undefined") return;
+    var run = function () {
+      for (var i = 0; i < BURST_CAST.length; i++) {
+        var list = BURST_CAST[i].imgs || [BURST_CAST[i].img];
+        for (var j = 0; j < list.length; j++) {
+          var im = new Image();
+          im.decoding = "async";
+          im.src = list[j];
+        }
+      }
+    };
+    if (typeof window !== "undefined" && window.requestIdleCallback) {
+      window.requestIdleCallback(run, { timeout: 2500 });
+    } else {
+      setTimeout(run, 1200);
+    }
+  }
+
+  /* ── 几何星空画布（星轨环 + 星座连线 + 合并星光波纹）── */
+  var starPulses = [];
+  function pulseStarfield(color, strong) {
+    if (starPulses.length > 8) starPulses.shift();
+    starPulses.push({
+      r: strong ? 90 : 70,
+      maxR: strong ? 460 : 250,
+      alpha: strong ? 0.55 : 0.22,
+      color: color || null,
+      strong: !!strong
+    });
+  }
+
+  function initStarfield() {
+    var cv = document.getElementById("starfield");
+    if (!cv || typeof cv.getContext !== "function") return;
+    var ctx = null;
+    try { ctx = cv.getContext("2d"); } catch (e) { return; }
+    if (!ctx) return;
+
+    var reduced = false;
+    try { reduced = window.matchMedia("(prefers-reduced-motion:reduce)").matches; } catch (e) {}
+
+    var W = 0, H = 0, dpr = 1;
+    var stars = [];
+    var angle = 0;
+
+    function buildStars() {
+      var count = Math.max(28, Math.min(54, Math.round((W * H) / 26000)));
+      stars = [];
+      for (var i = 0; i < count; i++) {
+        var kind = i % 7 === 0 ? 2 : (i % 3 === 0 ? 1 : 0); // 0=点 1=菱形 2=四角星
+        stars.push({
+          x: Math.random() * W,
+          y: Math.random() * H,
+          vx: (Math.random() - 0.5) * 0.16,
+          vy: (Math.random() - 0.5) * 0.14,
+          r: kind === 2 ? 3.2 + Math.random() * 2.2 : (kind === 1 ? 2.2 + Math.random() * 1.4 : 1.0 + Math.random() * 1.3),
+          kind: kind,
+          phase: Math.random() * Math.PI * 2,
+          speed: 0.008 + Math.random() * 0.014
+        });
+      }
+    }
+
+    function resize() {
+      W = window.innerWidth || 1280;
+      H = window.innerHeight || 860;
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      cv.width = Math.round(W * dpr);
+      cv.height = Math.round(H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      buildStars();
+      if (reduced) draw(false);
+    }
+
+    function drawFourStar(x, y, r) {
+      ctx.beginPath();
+      ctx.moveTo(x, y - r);
+      ctx.quadraticCurveTo(x, y, x + r, y);
+      ctx.quadraticCurveTo(x, y, x, y + r);
+      ctx.quadraticCurveTo(x, y, x - r, y);
+      ctx.quadraticCurveTo(x, y, x, y - r);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    function draw(step) {
+      var isLight = document.documentElement.getAttribute("data-theme") === "light";
+      var lineRGB = isLight ? "52, 78, 146" : "156, 188, 255";
+      var goldRGB = isLight ? "184, 114, 34" : "255, 224, 138";
+      ctx.clearRect(0, 0, W, H);
+
+      var cx = W * 0.5, cy = H * 0.52;
+      var baseR = Math.min(W, H) * 0.42;
+
+      // 1. 几何星盘轨道（外虚线环 + 内实线环 + 旋转星形正方）
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(angle);
+      ctx.strokeStyle = "rgba(" + lineRGB + "," + (isLight ? 0.13 : 0.11) + ")";
+      ctx.lineWidth = 1;
+      ctx.setLineDash([4, 9]);
+      ctx.beginPath();
+      ctx.arc(0, 0, baseR, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.setLineDash([]);
+      ctx.strokeStyle = "rgba(" + lineRGB + "," + (isLight ? 0.08 : 0.07) + ")";
+      ctx.beginPath();
+      ctx.arc(0, 0, baseR * 0.72, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // 旋转几何八角星框
+      var sq = baseR * 0.72;
+      ctx.strokeStyle = "rgba(" + lineRGB + "," + (isLight ? 0.07 : 0.06) + ")";
+      ctx.strokeRect(-sq * 0.707, -sq * 0.707, sq * 1.414, sq * 1.414);
+      ctx.rotate(Math.PI / 4);
+      ctx.strokeRect(-sq * 0.707, -sq * 0.707, sq * 1.414, sq * 1.414);
+      ctx.restore();
+
+      // 2. 星座连线
+      var linkDist = 148;
+      var linkDistSq = linkDist * linkDist;
+      ctx.lineWidth = 0.8;
+      for (var i = 0; i < stars.length; i++) {
+        var a = stars[i];
+        if (step) {
+          a.x += a.vx; a.y += a.vy;
+          if (a.x < -12) a.x = W + 12; else if (a.x > W + 12) a.x = -12;
+          if (a.y < -12) a.y = H + 12; else if (a.y > H + 12) a.y = -12;
+          a.phase += a.speed;
+        }
+        for (var j = i + 1; j < stars.length; j++) {
+          var b = stars[j];
+          var dx = a.x - b.x, dy = a.y - b.y;
+          var d2 = dx * dx + dy * dy;
+          if (d2 < linkDistSq) {
+            var k = 1 - Math.sqrt(d2) / linkDist;
+            ctx.strokeStyle = "rgba(" + lineRGB + "," + (k * (isLight ? 0.16 : 0.15)).toFixed(3) + ")";
+            ctx.beginPath();
+            ctx.moveTo(a.x, a.y);
+            ctx.lineTo(b.x, b.y);
+            ctx.stroke();
+          }
+        }
+      }
+
+      // 3. 几何星点（圆点 / 菱形 / 四角星）
+      for (var s = 0; s < stars.length; s++) {
+        var st = stars[s];
+        var tw = 0.55 + 0.45 * Math.sin(st.phase);
+        var col = st.kind === 2 ? goldRGB : lineRGB;
+        ctx.fillStyle = "rgba(" + col + "," + (tw * (isLight ? 0.62 : 0.78)).toFixed(3) + ")";
+        if (st.kind === 2) {
+          drawFourStar(st.x, st.y, st.r * (0.85 + 0.25 * tw));
+        } else if (st.kind === 1) {
+          ctx.save();
+          ctx.translate(st.x, st.y);
+          ctx.rotate(Math.PI / 4);
+          ctx.fillRect(-st.r * 0.65, -st.r * 0.65, st.r * 1.3, st.r * 1.3);
+          ctx.restore();
+        } else {
+          ctx.beginPath();
+          ctx.arc(st.x, st.y, st.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // 4. 合并 / 连击触发的几何星光波纹
+      for (var p = starPulses.length - 1; p >= 0; p--) {
+        var pl = starPulses[p];
+        if (step) {
+          pl.r += pl.strong ? 5.2 : 3.4;
+          pl.alpha *= pl.strong ? 0.968 : 0.94;
+        }
+        if (pl.alpha < 0.015 || pl.r > pl.maxR) {
+          starPulses.splice(p, 1);
+          continue;
+        }
+        ctx.save();
+        ctx.globalAlpha = pl.alpha;
+        ctx.strokeStyle = pl.color || ("rgb(" + lineRGB + ")");
+        ctx.lineWidth = pl.strong ? 1.8 : 1.1;
+        ctx.beginPath();
+        ctx.arc(cx, cy, pl.r, 0, Math.PI * 2);
+        ctx.stroke();
+        if (pl.strong) {
+          ctx.setLineDash([3, 7]);
+          ctx.beginPath();
+          ctx.arc(cx, cy, pl.r * 0.86, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      if (step) angle += 0.00022;
+    }
+
+    resize();
+    if (window.addEventListener) {
+      window.addEventListener("resize", resize);
+    }
+
+    if (reduced) return;
+
+    function loop() {
+      if (!document.hidden) draw(true);
+      window.requestAnimationFrame(loop);
+    }
+    window.requestAnimationFrame(loop);
+  }
+
   // ── 主题 / 语言 ───────────────────────────────────
   function applyLang() {
     var nodes = document.querySelectorAll("[data-zh][data-en]");
@@ -671,6 +1122,8 @@
         var next = document.documentElement.getAttribute("data-theme") === "light" ? "dark" : "light";
         document.documentElement.setAttribute("data-theme", next);
         themeBtn.textContent = next === "light" ? "◑" : "◐";
+        var tc = document.querySelector('meta[name="theme-color"]');
+        if (tc) tc.setAttribute("content", next === "light" ? "#ecf1fb" : "#080c1a");
         try { localStorage.setItem("g2048Theme", next); } catch (e) {}
       });
     }
@@ -680,6 +1133,17 @@
         lang = lang === "en" ? "zh" : "en";
         try { localStorage.setItem("g2048Lang", lang); } catch (e) {}
         applyLang();
+      });
+    }
+
+    if (burstBtn) {
+      burstBtn.setAttribute("aria-pressed", burstOn() ? "true" : "false");
+      burstBtn.addEventListener("click", function () {
+        var on = !burstOn();
+        try { localStorage.setItem("g2048Burst", on ? "1" : "0"); } catch (e) {}
+        burstBtn.setAttribute("aria-pressed", on ? "true" : "false");
+        if (!on) hideBurst();
+        else preloadBursts();
       });
     }
 
@@ -834,6 +1298,8 @@
     pending = null;
     queued = null;      // 排队的方向也要清 —— 否则重开后会补执行上一次残留的输入
     seq = 0;
+    resetCombo();
+    hideBurst();
     clearTiles();
     hideOverlay();
     addRandomTile(true);
@@ -931,6 +1397,8 @@
     } else {
       startGame();
     }
+    initStarfield();
+    preloadBursts();
   }
 
   if (document.readyState === "loading") {

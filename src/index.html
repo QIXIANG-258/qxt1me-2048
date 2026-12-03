@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="color-scheme" content="dark light" />
-    <meta name="theme-color" content="#0f0f0f" />
+    <meta name="theme-color" content="#080c1a" />
     <meta name="description" content="2048 — 憩想站群的小游戏：方向键或手指滑动，把相同数字合成 2048。" />
     <meta name="robots" content="index, follow" />
     <title>2048 · 憩想</title>
@@ -51,9 +51,10 @@
 
     <!-- 自托管字体声明（与 universe/gear 同一批 woff2，勿手改） -->
     <link rel="stylesheet" href="css/fonts.css?v=d88428743c" />
-    <link rel="stylesheet" href="css/style.css?v=e9e28aeeb2" />
+    <link rel="stylesheet" href="css/style.css?v=95436727ab" />
   </head>
   <body>
+    <canvas class="starfield" id="starfield" aria-hidden="true"></canvas>
     <div class="ambient" aria-hidden="true"></div>
 
     <header class="topbar">
@@ -64,10 +65,13 @@
 
       <div class="brand">
         <h1 class="title">2048</h1>
-        <p class="sub" data-zh="憩想 · 小游戏" data-en="QX_t1me · Mini game">憩想 · 小游戏</p>
+        <p class="sub" data-zh="憩想 · 星图小游戏" data-en="QX_t1me · Starfield 2048">憩想 · 星图小游戏</p>
       </div>
 
       <div class="tools">
+        <button type="button" class="tool-btn" id="burstBtn" aria-pressed="true" aria-label="连击立绘开关 / Combo bursts" title="连击立绘 / Combo bursts">
+          <span aria-hidden="true">✦</span>
+        </button>
         <button type="button" class="tool-btn" id="soundBtn" aria-pressed="false" aria-label="音效开关 / Sound">
           <span id="soundIcon" aria-hidden="true">🔇</span>
         </button>
@@ -107,6 +111,17 @@
         </div>
       </section>
 
+      <div class="combo-hud" id="comboHud" aria-live="polite" aria-atomic="true">
+        <div class="combo-row">
+          <span class="combo-tag" data-zh="连击" data-en="COMBO">连击</span>
+          <strong class="combo-num" id="comboNum">0×</strong>
+          <span class="combo-next" id="comboNext"></span>
+        </div>
+        <div class="combo-track" aria-hidden="true">
+          <div class="combo-bar" id="comboBar"></div>
+        </div>
+      </div>
+
       <div class="stage">
         <div class="board" id="board">
           <div class="cells" aria-hidden="true">
@@ -144,9 +159,9 @@
 
       <details class="rules">
         <summary data-zh="玩法" data-en="How to play">玩法</summary>
-        <p data-zh="相同数字相撞时合并成它们的和；每次移动后，空白处会随机出现一个 2（偶尔是 4）。合成 2048 即达成目标，也可以继续往上叠。当棋盘填满且四向都动不了时，本局结束。"
-           data-en="Tiles with the same number merge into their sum. After every move a new 2 (sometimes a 4) appears in a random empty cell. Reach 2048 to win — or keep stacking. The game ends when the board is full and no direction moves anything.">
-          相同数字相撞时合并成它们的和；每次移动后，空白处会随机出现一个 2（偶尔是 4）。合成 2048 即达成目标，也可以继续往上叠。当棋盘填满且四向都动不了时，本局结束。
+        <p data-zh="相同数字相撞时合并成它们的和；每次移动后，空白处会随机出现一个 2（偶尔是 4）。合成 2048 即达成目标，也可以继续往上叠。5 秒内连续合并会累计连击，每满 5 连击将随机出现一位 AI 娘线稿立绘为你加油（右上角 ✦ 可开关）。当棋盘填满且四向都动不了时，本局结束。"
+           data-en="Tiles with the same number merge into their sum. After every move a new 2 (sometimes a 4) appears in a random empty cell. Reach 2048 to win — or keep stacking. Chain merges within 5 seconds to build a combo; every 5 combos an AI-girl line-art burst cheers you on (toggle via ✦ above). The game ends when the board is full and no direction moves anything.">
+          相同数字相撞时合并成它们的和；每次移动后，空白处会随机出现一个 2（偶尔是 4）。合成 2048 即达成目标，也可以继续往上叠。5 秒内连续合并会累计连击，每满 5 连击将随机出现一位 AI 娘线稿立绘为你加油（右上角 ✦ 可开关）。当棋盘填满且四向都动不了时，本局结束。
         </p>
       </details>
 
@@ -157,10 +172,26 @@
       </footer>
     </main>
 
+    <div class="burst-layer" id="burstLayer" aria-hidden="true">
+      <div class="burst-stage" id="burstStage">
+        <div class="burst-figure">
+          <div class="burst-halo" aria-hidden="true"></div>
+          <img class="burst-img" id="burstImg" alt="" decoding="async" />
+        </div>
+        <div class="burst-meta">
+          <div class="burst-head">
+            <span class="burst-badge" id="burstBadge">5×</span>
+            <span class="burst-name" id="burstName"></span>
+          </div>
+          <p class="burst-line" id="burstLine"></p>
+        </div>
+      </div>
+    </div>
+
     <noscript>
       <p class="noscript">这个游戏需要 JavaScript 才能运行。/ This game needs JavaScript.</p>
     </noscript>
 
-    <script src="js/app.js?v=71865557be"></script>
+    <script src="js/app.js?v=cc22ffd258"></script>
   </body>
 </html>

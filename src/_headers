@@ -51,6 +51,10 @@
 /js/*
   Cache-Control: public, max-age=31536000, immutable
 
+# 连击立绘线稿（8 张透明 WebP，文件名无指纹，给 7 天缓存）
+/img/*
+  Cache-Control: public, max-age=604800
+
 # 说明：index.html / 404.html 故意**不写规则** ——
 # 它们落 Cloudflare 默认的 `public, max-age=0, must-revalidate`，
 # 即「每次回源校验」，这正是 HTML 想要的语义（改版立刻生效）。
