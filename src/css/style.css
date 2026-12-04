@@ -208,6 +208,7 @@ a { color: inherit; text-decoration: none; }
   display: inline-flex;
   align-items: center;
   gap: 7px;
+  white-space: nowrap;
   color: rgb(var(--ink-3-rgb));
   font-size: 12px;
   letter-spacing: .06em;
@@ -367,7 +368,13 @@ a { color: inherit; text-decoration: none; }
 .btn-primary:hover:not(:disabled) { background: rgba(var(--hl-rgb), .86); color: rgb(var(--hl-ink-rgb)); }
 
 /* ── 棋盘 ─────────────────────────────────────────── */
-.stage { width: 100%; display: flex; justify-content: center; }
+.stage {
+  position: relative;
+  width: 100%;
+  max-width: 460px;
+  display: flex;
+  justify-content: center;
+}
 
 .board {
   position: relative;
@@ -382,11 +389,21 @@ a { color: inherit; text-decoration: none; }
     inset 0 1px 0 rgba(255, 255, 255, .10);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
+  transition: border-color 360ms var(--ease), box-shadow 420ms var(--ease);
   /* 手指滑动时不要把页面一起拖走 */
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
   -webkit-tap-highlight-color: transparent;
+}
+/* 触发连击小人时，棋盘边缘与四角准星短暂染成该角色的主色调 */
+.board.is-burst {
+  border-color: color-mix(in srgb, var(--board-burst, #e6e2ff) 85%, transparent);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--board-burst, #e6e2ff) 55%, transparent),
+    0 0 34px -4px color-mix(in srgb, var(--board-burst, #e6e2ff) 58%, transparent),
+    var(--shadow),
+    inset 0 0 20px -6px color-mix(in srgb, var(--board-burst, #e6e2ff) 34%, transparent);
 }
 /* 几何星盘四角准星（纯装饰，不挡手势） */
 .board::before,
@@ -398,6 +415,12 @@ a { color: inherit; text-decoration: none; }
   pointer-events: none;
   opacity: .55;
   z-index: 2;
+  transition: border-color 360ms var(--ease), opacity 360ms var(--ease), transform 360ms var(--ease);
+}
+.board.is-burst::before,
+.board.is-burst::after {
+  border-color: var(--board-burst, #e6e2ff);
+  opacity: 1;
 }
 .board::before {
   top: -5px;
@@ -1043,25 +1066,76 @@ html[data-theme="light"] .burst-badge {
   color: rgb(var(--ink-2-rgb));
 }
 
-/* 中等及窄屏（棋盘占主宽）：缩小轻盈浮于底角，绝不遮挡 4×4 滑动区 */
+/* 中等及窄屏：小人缩小并直接趴/跳在棋盘左上角或右上角，与棋盘融为一体且绝不挡拇指滑动 */
 @media (max-width: 960px) {
+  .burst-layer {
+    position: absolute;
+    inset: 0;
+    overflow: visible;
+  }
   .burst-stage {
-    bottom: 14px;
-    max-width: 56vw;
+    position: absolute;
+    top: -78px;
+    bottom: auto;
+    flex-direction: row;
+    align-items: flex-end;
+    gap: 8px;
+    max-width: calc(100% - 8px);
+  }
+  .burst-stage[data-side="left"] {
+    left: 2px;
+    right: auto;
+    transform: translate3d(-12px, 18px, 0) scale(.76);
+  }
+  .burst-stage[data-side="right"] {
+    right: 2px;
+    left: auto;
+    flex-direction: row-reverse;
+    transform: translate3d(12px, 18px, 0) scale(.76);
+  }
+  .burst-stage.is-show[data-side="left"] {
+    animation: chibiPeekLeft 2400ms cubic-bezier(.22, 1, .36, 1) 1 both;
+  }
+  .burst-stage.is-show[data-side="right"] {
+    animation: chibiPeekRight 2400ms cubic-bezier(.22, 1, .36, 1) 1 both;
   }
   .burst-halo {
-    width: 130px;
-    height: 130px;
+    width: 78px;
+    height: 78px;
   }
   .burst-img {
-    height: clamp(148px, 24vh, 210px);
-    max-width: 44vw;
+    height: 92px;
+    max-width: 92px;
   }
   .burst-meta {
-    margin-top: 4px;
-    padding: 7px 11px 8px;
+    margin: 0 0 10px;
+    padding: 6px 10px 7px;
+    max-width: 215px;
+    text-align: left;
   }
-  .burst-line { font-size: 11px; }
+  .burst-stage[data-side="right"] .burst-meta {
+    text-align: right;
+  }
+  .burst-stage[data-side="left"] .burst-head { justify-content: flex-start; }
+  .burst-stage[data-side="right"] .burst-head { justify-content: flex-end; }
+  .burst-badge { font-size: 11.5px; }
+  .burst-name { font-size: 10px; }
+  .burst-line { font-size: 11px; line-height: 1.4; }
+}
+
+@keyframes chibiPeekLeft {
+  0%   { opacity: 0; transform: translate3d(-10px, 20px, 0) scale(.72) rotate(-5deg); }
+  14%  { opacity: 1; transform: translate3d(0, -6px, 0) scale(1.04) rotate(2deg); }
+  24%  { opacity: 1; transform: translate3d(0, 0, 0) scale(1) rotate(0deg); }
+  78%  { opacity: 1; transform: translate3d(0, -3px, 0) scale(1) rotate(0deg); }
+  100% { opacity: 0; transform: translate3d(-8px, 10px, 0) scale(.86) rotate(-2deg); }
+}
+@keyframes chibiPeekRight {
+  0%   { opacity: 0; transform: translate3d(10px, 20px, 0) scale(.72) rotate(5deg); }
+  14%  { opacity: 1; transform: translate3d(0, -6px, 0) scale(1.04) rotate(-2deg); }
+  24%  { opacity: 1; transform: translate3d(0, 0, 0) scale(1) rotate(0deg); }
+  78%  { opacity: 1; transform: translate3d(0, -3px, 0) scale(1) rotate(0deg); }
+  100% { opacity: 0; transform: translate3d(8px, 10px, 0) scale(.86) rotate(2deg); }
 }
 
 /* ── 无障碍：尊重「减少动态效果」 ─────────────────── */
@@ -1093,10 +1167,14 @@ html[data-theme="light"] .burst-badge {
 
 /* ── 窄屏 ─────────────────────────────────────────── */
 @media (max-width: 460px) {
+  .topbar { grid-template-columns: auto 1fr auto; gap: 6px; }
+  .tools { gap: 5px; }
+  .tool-btn { min-width: 32px; height: 32px; padding: 0 7px; font-size: 11.5px; }
+  .title { font-size: 28px; }
   .hud { flex-direction: column; align-items: stretch; gap: 12px; }
   .actions { justify-content: space-between; }
   .actions .btn { flex: 1; }
-  .sub { letter-spacing: .16em; }
+  .sub { letter-spacing: .14em; }
 }
 
 /* ── 触控热区（2026-11-28）────────────────────────────────

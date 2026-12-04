@@ -754,6 +754,7 @@
     clearTimeout(burstTimer);
     burstTimer = null;
     if (burstStage) burstStage.classList.remove("is-show");
+    if (boardEl) boardEl.classList.remove("is-burst");
   }
 
   function resetCombo() {
@@ -838,9 +839,17 @@
     void burstStage.offsetWidth;
     burstStage.classList.add("is-show");
 
+    if (boardEl) {
+      boardEl.style.setProperty("--board-burst", ch.color);
+      boardEl.classList.remove("is-burst");
+      void boardEl.offsetWidth;
+      boardEl.classList.add("is-burst");
+    }
+
     clearTimeout(burstTimer);
     burstTimer = setTimeout(function () {
       burstStage.classList.remove("is-show");
+      if (boardEl) boardEl.classList.remove("is-burst");
       burstTimer = null;
     }, BURST_DURATION_MS);
     return ch.color;
