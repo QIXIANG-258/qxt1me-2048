@@ -389,6 +389,7 @@
     if (over || !grid) return;
     var vec = VECTORS[dir];
     if (!vec) return;
+    if (!burstWarmed) { burstWarmed = true; preloadNextBursts(2); }
 
     // ⚠️ 上一次移动的动画还没收尾时，**不要** flush 后立刻再动 ——
     //    flush 会把"还在半路"的方块瞬间拉到终点（实测单帧跳 334.5px，
@@ -896,26 +897,38 @@
       var accent = triggerBurst(combo);
       pulseStarfield(accent, true);
       playComboChime(combo);
+      preloadNextBursts(1);
     }
   }
 
-  function preloadBursts() {
+  var burstWarmed = false;
+  var preloadedBurstSrc = {};
+  function preloadBurstSrc(src) {
+    if (!src || preloadedBurstSrc[src] || typeof Image === "undefined") return;
+    preloadedBurstSrc[src] = true;
+    var im = new Image();
+    im.decoding = "async";
+    im.src = src;
+  }
+  function preloadNextBursts(count) {
     if (!burstOn() || typeof Image === "undefined") return;
-    var run = function () {
-      for (var i = 0; i < BURST_CAST.length; i++) {
-        var list = BURST_CAST[i].imgs || [BURST_CAST[i].img];
-        for (var j = 0; j < list.length; j++) {
-          var im = new Image();
-          im.decoding = "async";
-          im.src = list[j];
-        }
+    if (!burstBag.length) {
+      for (var i = 0; i < BURST_CAST.length; i++) burstBag.push(i);
+      for (var j = burstBag.length - 1; j > 0; j--) {
+        var k = Math.floor(Math.random() * (j + 1));
+        var tmp = burstBag[j]; burstBag[j] = burstBag[k]; burstBag[k] = tmp;
       }
-    };
-    if (typeof window !== "undefined" && window.requestIdleCallback) {
-      window.requestIdleCallback(run, { timeout: 2500 });
-    } else {
-      setTimeout(run, 1200);
     }
+    var n = Math.min(count || 1, burstBag.length);
+    for (var m = 0; m < n; m++) {
+      var ch = BURST_CAST[burstBag[burstBag.length - 1 - m]];
+      if (!ch) continue;
+      var list = ch.imgs || [ch.img];
+      for (var v = 0; v < list.length; v++) preloadBurstSrc(list[v]);
+    }
+  }
+  function preloadBursts() {
+    preloadNextBursts(2);
   }
 
   /* ── 几何星空画布（星轨环 + 星座连线 + 合并星光波纹）── */
@@ -1407,7 +1420,6 @@
       startGame();
     }
     initStarfield();
-    preloadBursts();
   }
 
   if (document.readyState === "loading") {
