@@ -456,6 +456,7 @@
 
     if (!moved) return;
 
+    playStepNote(gained);
     prev = before;
     score += gained;
 
@@ -507,7 +508,6 @@
 
     if (job.gained > 0) {
       showFloat("+" + job.gained);
-      beep(job.gained);
       pulseStarfield(null, false);
       recordMergeCombo();
     }
@@ -713,34 +713,207 @@
     if (ovKeep) ovKeep.hidden = true;
   }
 
-  // ── 音效（WebAudio，无外部文件） ──────────────────
+  // ── 步进夜曲钢琴引擎（WebAudio，0 KB 外部音频） ─────────
+  // 三首公版夜曲：萨蒂《裸体舞曲 No.1》/ 肖邦《夜曲 Op.9 No.2》/ 德彪西《月光》
+  // 每步格式：[主旋律 MIDI, 左手和弦 MIDI 数组]
+  var NOCTURNES = [
+    {
+      id: "gymnopedie",
+      zh: "萨蒂 · 裸体舞曲 No.1",
+      en: "Satie · Gymnopédie No. 1",
+      notes: [
+        [66, [43, 59, 62]], [69, [59, 62]], [67, [59, 62]], [66, [50, 57, 61]],
+        [61, [57, 61]], [59, [57, 61]], [61, [43, 59, 62]], [62, [59, 62]],
+        [57, [50, 57, 61]], [66, [43, 59, 62]], [69, [59, 62]], [67, [59, 62]],
+        [66, [50, 57, 61]], [61, [57, 61]], [59, [57, 61]], [61, [43, 59, 62]],
+        [62, [59, 62]], [57, [50, 57, 61]], [66, [42, 57, 61]], [64, [57, 61]],
+        [62, [47, 59, 62]], [61, [59, 62]], [59, [40, 55, 59]], [61, [55, 59]],
+        [62, [45, 57, 61]], [64, [57, 61]], [66, [50, 57, 62]], [69, [57, 62]],
+        [67, [43, 59, 62]], [66, [59, 62]], [64, [45, 57, 61]], [62, [50, 57, 62]]
+      ]
+    },
+    {
+      id: "chopin",
+      zh: "肖邦 · 夜曲 Op.9 No.2",
+      en: "Chopin · Nocturne Op. 9 No. 2",
+      notes: [
+        [70, [39, 55, 58]], [79, [55, 58]], [77, [55, 58]], [79, [55, 58]],
+        [77, [46, 56, 62]], [75, [56, 62]], [70, [39, 55, 58]], [79, [55, 58]],
+        [72, [48, 55, 60]], [84, [55, 60]], [82, [41, 56, 60]], [80, [56, 60]],
+        [79, [46, 56, 62]], [77, [56, 62]], [79, [39, 55, 58]], [75, [55, 58]],
+        [70, [39, 55, 58]], [72, [55, 58]], [75, [44, 56, 60]], [77, [56, 60]],
+        [79, [39, 55, 58]], [77, [46, 56, 62]], [75, [56, 62]], [74, [46, 58, 62]],
+        [75, [39, 55, 58]], [79, [55, 58]], [77, [46, 56, 62]], [75, [39, 55, 58]]
+      ]
+    },
+    {
+      id: "debussy",
+      zh: "德彪西 · 月光",
+      en: "Debussy · Clair de Lune",
+      notes: [
+        [77, [49, 61, 65]], [73, [61, 65]], [75, [44, 60, 63]], [73, [60, 63]],
+        [72, [46, 58, 61]], [73, [58, 61]], [72, [41, 56, 60]], [70, [56, 60]],
+        [72, [42, 58, 61]], [70, [58, 61]], [68, [44, 56, 60]], [70, [56, 60]],
+        [68, [41, 56, 60]], [65, [49, 56, 61]], [68, [56, 61]], [73, [49, 61, 65]],
+        [77, [49, 61, 65]], [80, [61, 65]], [77, [42, 58, 61]], [75, [58, 61]],
+        [73, [46, 58, 61]], [72, [58, 61]], [70, [42, 58, 61]], [73, [44, 60, 63]],
+        [72, [60, 63]], [75, [60, 63]], [73, [49, 61, 65]]
+      ]
+    }
+  ];
+
   var audioCtx = null;
+  var audioBus = null;
+  var pieceBag = [];
+  var curPieceIdx = -1;
+  var curNoteIdx = 0;
+
   function soundOn() {
     try { return localStorage.getItem("g2048Sound") === "1"; } catch (e) { return false; }
   }
+
+  function midiHz(m) { return 440 * Math.pow(2, (m - 69) / 12); }
+
+  function updateSoundTitle() {
+    if (!soundBtn) return;
+    var p = NOCTURNES[curPieceIdx];
+    if (!p) return;
+    var label = (lang === "en" ? p.en : p.zh);
+    soundBtn.title = soundOn() ? ("♪ " + label) : (lang === "en" ? "Sound off · " + label : "音效已关 · " + label);
+  }
+
+  function pickNextPiece() {
+    if (!pieceBag.length) {
+      for (var i = 0; i < NOCTURNES.length; i++) pieceBag.push(i);
+      for (var j = pieceBag.length - 1; j > 0; j--) {
+        var k = Math.floor(Math.random() * (j + 1));
+        var tmp = pieceBag[j]; pieceBag[j] = pieceBag[k]; pieceBag[k] = tmp;
+      }
+      if (pieceBag.length > 1 && pieceBag[pieceBag.length - 1] === curPieceIdx) {
+        var sw = pieceBag[0]; pieceBag[0] = pieceBag[pieceBag.length - 1]; pieceBag[pieceBag.length - 1] = sw;
+      }
+    }
+    curPieceIdx = pieceBag.pop();
+    curNoteIdx = 0;
+    updateSoundTitle();
+  }
+
+  function ensureAudioBus() {
+    if (!audioCtx) {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      audioCtx = new AC();
+    }
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    if (!audioBus) {
+      var master = audioCtx.createGain();
+      master.gain.value = 0.85;
+      var lp = audioCtx.createBiquadFilter();
+      lp.type = "lowpass";
+      lp.frequency.value = 2600;
+      var comp = audioCtx.createDynamicsCompressor();
+      comp.threshold.value = -18;
+      comp.ratio.value = 4;
+
+      // 星空微回声（0.22s 柔和延迟，模拟夜空延音空间）
+      var delay = audioCtx.createDelay(0.5);
+      delay.delayTime.value = 0.22;
+      var dlp = audioCtx.createBiquadFilter();
+      dlp.type = "lowpass";
+      dlp.frequency.value = 1500;
+      var wet = audioCtx.createGain();
+      wet.gain.value = 0.20;
+      var fb = audioCtx.createGain();
+      fb.gain.value = 0.16;
+
+      master.connect(lp);
+      lp.connect(comp);
+      lp.connect(delay);
+      delay.connect(dlp);
+      dlp.connect(wet);
+      wet.connect(comp);
+      dlp.connect(fb);
+      fb.connect(delay);
+      comp.connect(audioCtx.destination);
+      audioBus = master;
+    }
+    return audioBus;
+  }
+
+  function strikePiano(midi, vel, dur, offset) {
+    var bus = ensureAudioBus();
+    if (!bus) return;
+    var t0 = audioCtx.currentTime + (offset || 0);
+    var hz = midiHz(midi);
+    var d = dur || 1.35;
+
+    // 温暖基音（sine）
+    var o1 = audioCtx.createOscillator();
+    var g1 = audioCtx.createGain();
+    o1.type = "sine";
+    o1.frequency.setValueAtTime(hz, t0);
+    g1.gain.setValueAtTime(0.0001, t0);
+    g1.gain.linearRampToValueAtTime(vel, t0 + 0.009);
+    g1.gain.exponentialRampToValueAtTime(0.0001, t0 + d);
+    o1.connect(g1);
+    g1.connect(bus);
+    o1.start(t0);
+    o1.stop(t0 + d + 0.04);
+
+    // 钢片琴/电钢二倍泛音（triangle，衰减更快）
+    var o2 = audioCtx.createOscillator();
+    var g2 = audioCtx.createGain();
+    o2.type = "triangle";
+    o2.frequency.setValueAtTime(hz * 2, t0);
+    g2.gain.setValueAtTime(0.0001, t0);
+    g2.gain.linearRampToValueAtTime(vel * 0.20, t0 + 0.006);
+    g2.gain.exponentialRampToValueAtTime(0.0001, t0 + d * 0.45);
+    o2.connect(g2);
+    g2.connect(bus);
+    o2.start(t0);
+    o2.stop(t0 + d * 0.48 + 0.03);
+  }
+
+  function playStepNote(gained) {
+    if (!soundOn()) return;
+    try {
+      if (curPieceIdx < 0) pickNextPiece();
+      var piece = NOCTURNES[curPieceIdx];
+      var step = piece.notes[curNoteIdx];
+      var mel = step[0];
+      var chord = step[1] || [];
+
+      var isMerge = gained > 0;
+      strikePiano(mel, isMerge ? 0.11 : 0.085, isMerge ? 1.55 : 1.2, 0);
+
+      if (isMerge && chord.length) {
+        // 合并时左手和弦柔缓托底
+        for (var i = 0; i < chord.length; i++) {
+          strikePiano(chord[i], 0.038, 1.75, i * 0.018);
+        }
+        // 合成 ≥64 大数字时叠加一颗高八度星光泛音
+        if (gained >= 64) {
+          strikePiano(mel + 12, 0.045, 1.4, 0.035);
+        }
+      } else if (curNoteIdx % 4 === 0 && chord.length) {
+        // 即使连续未合并，每 4 步轻托一颗低音根音保持律动
+        strikePiano(chord[0], 0.034, 1.65, 0.01);
+      }
+
+      curNoteIdx++;
+      if (curNoteIdx >= piece.notes.length) {
+        pickNextPiece();
+      }
+    } catch (e) {}
+  }
+
   function beep(gain) {
     if (!soundOn()) return;
     try {
-      if (!audioCtx) {
-        var AC = window.AudioContext || window.webkitAudioContext;
-        if (!AC) return;
-        audioCtx = new AC();
-      }
-      if (audioCtx.state === "suspended") audioCtx.resume();
-      var now = audioCtx.currentTime;
-      var osc = audioCtx.createOscillator();
-      var g = audioCtx.createGain();
-      // 合成出的数字越大，音高越高
-      var n = Math.min(11, Math.round(Math.log(gain) / Math.log(2)));
-      osc.type = "triangle";
-      osc.frequency.value = 220 * Math.pow(2, (n - 1) / 12);
-      g.gain.setValueAtTime(0.0001, now);
-      g.gain.exponentialRampToValueAtTime(0.06, now + 0.01);
-      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
-      osc.connect(g);
-      g.connect(audioCtx.destination);
-      osc.start(now);
-      osc.stop(now + 0.18);
+      if (curPieceIdx < 0) pickNextPiece();
+      var piece = NOCTURNES[curPieceIdx];
+      var first = piece.notes[curNoteIdx] || piece.notes[0];
+      strikePiano(first[0], 0.08, 1.1, 0);
     } catch (e) {}
   }
 
@@ -793,29 +966,11 @@
   function playComboChime(count) {
     if (!soundOn()) return;
     try {
-      if (!audioCtx) {
-        var AC = window.AudioContext || window.webkitAudioContext;
-        if (!AC) return;
-        audioCtx = new AC();
-      }
-      if (audioCtx.state === "suspended") audioCtx.resume();
-      var now = audioCtx.currentTime;
       var tier = Math.min(4, Math.floor(count / COMBO_STEP) - 1);
-      var base = 440 * Math.pow(2, tier / 12);
-      var ratios = [1, 1.25, 1.5]; // 大三和弦上行琶音
-      for (var i = 0; i < ratios.length; i++) {
-        var osc = audioCtx.createOscillator();
-        var g = audioCtx.createGain();
-        var t0 = now + i * 0.055;
-        osc.type = "triangle";
-        osc.frequency.value = base * ratios[i];
-        g.gain.setValueAtTime(0.0001, t0);
-        g.gain.exponentialRampToValueAtTime(0.045, t0 + 0.014);
-        g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.28);
-        osc.connect(g);
-        g.connect(audioCtx.destination);
-        osc.start(t0);
-        osc.stop(t0 + 0.30);
+      var baseMidi = 69 + tier * 2;
+      var intervals = [0, 4, 7, 12]; // 温暖星光大三和弦上行琶音
+      for (var i = 0; i < intervals.length; i++) {
+        strikePiano(baseMidi + intervals[i], 0.055, 1.25, i * 0.055);
       }
     } catch (e) {}
   }
@@ -1177,6 +1332,7 @@
         try { localStorage.setItem("g2048Sound", on ? "1" : "0"); } catch (e) {}
         soundIcon.textContent = on ? "🔈" : "🔇";
         soundBtn.setAttribute("aria-pressed", on ? "true" : "false");
+        updateSoundTitle();
         if (on) beep(4);
       });
     }
@@ -1310,6 +1466,7 @@
 
   // ── 开局 ──────────────────────────────────────────
   function startGame() {
+    pickNextPiece();
     grid = emptyGrid();
     score = 0;
     won = false;
