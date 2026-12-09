@@ -262,6 +262,91 @@ a { color: inherit; text-decoration: none; }
 .tool-btn:active { transform: translateY(1px); }
 .tool-btn[aria-pressed="true"] { color: rgb(var(--ink-rgb)); border-color: rgba(var(--line-rgb), .28); }
 
+/* 机械字轮翻牌语言切换器（锁宽 34×34 与相邻工具钮 1:1 等宽，不裁切 pointer:coarse 的 ::after 触控热区） */
+.tool-btn.lang-btn {
+  width: 34px;
+  min-width: 34px;
+  padding: 0;
+  letter-spacing: 0;
+}
+.lang-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.lang-drum {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: inherit;
+  transition: transform .15s var(--ease);
+}
+.tool-btn.lang-btn:active .lang-drum { transform: scale(.92); }
+.lang-drum::before,
+.lang-drum::after {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  color: inherit;
+  pointer-events: none;
+  backface-visibility: hidden;
+  transition: transform .34s cubic-bezier(.22, 1.26, .36, 1), opacity .22s ease, color .25s var(--ease);
+  will-change: transform, opacity;
+}
+.lang-drum::before {
+  content: "EN";
+  font-family: var(--f-cn);
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: .04em;
+  transform: perspective(140px) translateY(0) rotateX(0deg) scale(1);
+  opacity: 1;
+}
+.lang-drum::after {
+  content: "中";
+  font-family: var(--f-cn);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  transform: perspective(140px) translateY(105%) rotateX(-62deg) scale(.86);
+  opacity: 0;
+}
+@media (hover: hover) {
+  .tool-btn.lang-btn:hover .lang-drum::before {
+    transform: perspective(140px) translateY(-1.5px) rotateX(8deg) scale(1);
+  }
+  .tool-btn.lang-btn:hover .lang-drum::after {
+    transform: perspective(140px) translateY(88%) rotateX(-52deg) scale(.88);
+    opacity: .16;
+  }
+  html[lang="en"] .tool-btn.lang-btn:hover .lang-drum::before {
+    transform: perspective(140px) translateY(-88%) rotateX(52deg) scale(.88);
+    opacity: .16;
+  }
+  html[lang="en"] .tool-btn.lang-btn:hover .lang-drum::after {
+    transform: perspective(140px) translateY(1.5px) rotateX(-8deg) scale(1);
+  }
+}
+html[lang="en"] .lang-drum::before {
+  transform: perspective(140px) translateY(-105%) rotateX(62deg) scale(.86);
+  opacity: 0;
+}
+html[lang="en"] .lang-drum::after {
+  transform: perspective(140px) translateY(0) rotateX(0deg) scale(1);
+  opacity: 1;
+}
+
 :where(a, button, summary, input):focus-visible {
   outline: 1px solid rgba(var(--hl-rgb), .7);
   outline-offset: 2px;
@@ -1170,6 +1255,7 @@ html[data-theme="light"] .burst-badge {
   .topbar { grid-template-columns: auto 1fr auto; gap: 6px; }
   .tools { gap: 5px; }
   .tool-btn { min-width: 32px; height: 32px; padding: 0 7px; font-size: 11.5px; }
+  .tool-btn.lang-btn { width: 32px; min-width: 32px; padding: 0; }
   .title { font-size: 28px; }
   .hud { flex-direction: column; align-items: stretch; gap: 12px; }
   .actions { justify-content: space-between; }

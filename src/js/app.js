@@ -1250,7 +1250,12 @@
       if (txt) n.textContent = txt;
     }
     document.documentElement.setAttribute("lang", lang === "en" ? "en" : "zh-CN");
-    if (langBtn) langBtn.textContent = lang === "en" ? "中文" : "EN";
+    if (langBtn) {
+      var lbl = lang === "en" ? "中" : "EN";
+      var sr = langBtn.querySelector(".lang-sr");
+      if (sr) sr.textContent = lbl;
+      else langBtn.textContent = lbl;
+    }
   }
 
   function initTools() {
