@@ -23,7 +23,7 @@
   Cross-Origin-Resource-Policy: same-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=()
   Strict-Transport-Security: max-age=31536000; includeSubDomains
-  Content-Security-Policy: default-src 'self'; script-src 'self' https://static.cloudflareinsights.com 'sha256-0Myus/HKVsFlBDBA132uFQk1/JrEE3cN66cR4OW6ZG0=' 'sha256-2u9Q9r3Nokz+7U2bEWVQcgT6cgcWJKRvL+hSXuuv7zs='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://cloudflareinsights.com; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://static.cloudflareinsights.com 'sha256-0Myus/HKVsFlBDBA132uFQk1/JrEE3cN66cR4OW6ZG0=' 'sha256-2u9Q9r3Nokz+7U2bEWVQcgT6cgcWJKRvL+hSXuuv7zs='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://cloudflareinsights.com https://universe.qxtime.dev; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'
 
 # ↓ 以下是缓存策略，规则之间互不重叠
 

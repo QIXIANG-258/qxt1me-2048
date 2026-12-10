@@ -1551,4 +1551,13 @@
   } else {
     boot();
   }
+
+  (function reportVisit() {
+    if (location.hostname !== "2048.qxtime.dev") return;
+    var k = "qx_v_2048_" + new Date(Date.now() + 288e5).toISOString().slice(0, 10);
+    try { if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, "1"); } catch (_) {}
+    fetch("https://universe.qxtime.dev/api/visits?site=2048", {
+      method: "POST", mode: "cors", keepalive: true
+    }).catch(function () { try { sessionStorage.removeItem(k); } catch (_) {} });
+  })();
 })();
